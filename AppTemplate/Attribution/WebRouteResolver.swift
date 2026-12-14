@@ -1,9 +1,9 @@
 import Foundation
 
 enum WebRouteResolver {
-    static func policyURL(from baseURL: URL, attribution: AttributionData) -> URL? {
+    static func policyURL(from baseURL: URL, attribution: AttributionSnapshot) -> URL? {
         guard var components = URLComponents(url: baseURL, resolvingAgainstBaseURL: false) else { return nil }
-        if let attributionQuery = AttributionData.encode(attribution.queryItems) {
+        if let attributionQuery = AttributionSnapshot.encode(attribution.queryItems) {
             let existingQuery = components.percentEncodedQuery ?? ""
             components.percentEncodedQuery = existingQuery.isEmpty
                 ? attributionQuery

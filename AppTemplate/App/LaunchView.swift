@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct LaunchView: View {
-    let launch: LaunchCoordinator
+    let launch: StartupCoordinator
 
     var body: some View {
         let route = launch.route
@@ -45,39 +45,28 @@ struct LaunchView: View {
 }
 
 private struct LoadingView: View {
-    @State private var isPulsing = false
-
     var body: some View {
-        if let icon = UIImage(named: "icon") {
-            Image(uiImage: icon)
+        GeometryReader { proxy in
+            Image("launch-splash")
                 .resizable()
-                .scaledToFit()
-                .frame(maxWidth: 250, maxHeight: 250)
-                .scaleEffect(isPulsing ? 0.7 : 1)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background {
-                    Color.clear
-                        .overlay {
-                            Image(uiImage: icon)
-                                .resizable()
-                                .scaledToFill()
-                        }
-                        .clipped()
-                        .overlay {
-                            Rectangle()
-                                .fill(.regularMaterial)
-                                .opacity(0.7)
-                        }
-                        .ignoresSafeArea()
-                }
-                .onAppear {
-                    withAnimation(.easeInOut(duration: 1).repeatForever(autoreverses: true)) {
-                        isPulsing = true
+                .scaledToFill()
+                .frame(width: proxy.size.width, height: proxy.size.height)
+                .clipped()
+                .overlay(alignment: .top) {
+                    VStack(spacing: 14) {
+                        Text("Please wait")
+                            .font(F.display(26))
+                            .foregroundStyle(M.cream)
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.6)
+                        ProgressView()
+                            .tint(M.gold)
                     }
+                    .padding(.horizontal, 24)
+                    .padding(.top, proxy.size.height * 0.66)
                 }
-        } else {
-            ProgressView()
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
+        .ignoresSafeArea()
+        .preferredColorScheme(.dark)
     }
 }

@@ -4,7 +4,7 @@ import SwiftUI
 struct AppTemplateApp: App {
     @UIApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @Environment(\.scenePhase) private var scenePhase
-    @State private var launch = LaunchCoordinator()
+    @State private var launch = StartupCoordinator()
 
     var body: some Scene {
         WindowGroup {

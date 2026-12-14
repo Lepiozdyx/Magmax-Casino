@@ -1,6 +1,6 @@
 import SwiftUI
 
-enum LaunchRoute {
+enum LaunchDestination {
     case loading
     case native
     case web(URL)
@@ -26,10 +26,10 @@ enum AppConfiguration {
 
 @MainActor
 @Observable
-final class LaunchCoordinator {
+final class StartupCoordinator {
     private static let policyAcceptedKey = "policyAccepted"
 
-    private(set) var route: LaunchRoute
+    private(set) var route: LaunchDestination
     private let defaults: UserDefaults
     private var attribution: AppsFlyerService?
     private var didBeginLaunch = false
@@ -56,7 +56,7 @@ final class LaunchCoordinator {
             await attribution.finishTrackingAuthorization()
             let initialAttribution = await attribution.waitForInitialConversion()
             route = WebRouteResolver.policyURL(from: baseURL, attribution: initialAttribution)
-                .map(LaunchRoute.web) ?? .invalidConfiguration
+                .map(LaunchDestination.web) ?? .invalidConfiguration
         }
     }
 

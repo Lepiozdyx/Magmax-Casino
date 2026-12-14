@@ -1,6 +1,6 @@
 import Foundation
 
-struct AttributionData {
+struct AttributionSnapshot {
     let campaignParameters: [URLQueryItem]
     let appsFlyerID: String
 

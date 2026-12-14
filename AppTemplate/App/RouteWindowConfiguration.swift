@@ -34,7 +34,7 @@ private final class AppWindowSceneDelegate: NSObject, UIWindowSceneDelegate {
 }
 
 struct RouteWindowConfiguration: UIViewRepresentable {
-    let route: LaunchRoute
+    let route: LaunchDestination
 
     func makeUIView(context: Context) -> WindowObserver {
         WindowObserver()

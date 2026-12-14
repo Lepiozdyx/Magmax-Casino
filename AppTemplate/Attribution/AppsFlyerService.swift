@@ -14,7 +14,7 @@ final class AppsFlyerService: NSObject, AppsFlyerLibDelegate {
     private var didFinishTrackingAuthorization = false
     private var didStartForegroundSession = false
     private var didReceiveConversion = false
-    private var conversionWaiter: CheckedContinuation<AttributionData, Never>?
+    private var conversionWaiter: CheckedContinuation<AttributionSnapshot, Never>?
     private var conversionTimeout: Task<Void, Never>?
 
     init(defaults: UserDefaults = .standard) {
@@ -33,7 +33,7 @@ final class AppsFlyerService: NSObject, AppsFlyerLibDelegate {
         }
     }
 
-    private var snapshot: AttributionData {
+    private var snapshot: AttributionSnapshot {
         let storedParameters = defaults.string(forKey: "subParams") ?? ""
         let parameters = storedParameters.split(separator: "&").compactMap { parameter -> URLQueryItem? in
             let pair = parameter.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
@@ -42,7 +42,7 @@ final class AppsFlyerService: NSObject, AppsFlyerLibDelegate {
             let value = String(pair[1])
             return URLQueryItem(name: String(pair[0]), value: value.removingPercentEncoding ?? value)
         }
-        return AttributionData(
+        return AttributionSnapshot(
             campaignParameters: parameters,
             appsFlyerID: defaults.string(forKey: "afid") ?? ""
         )
@@ -64,7 +64,7 @@ final class AppsFlyerService: NSObject, AppsFlyerLibDelegate {
         startSessionIfReady()
     }
 
-    func waitForInitialConversion() async -> AttributionData {
+    func waitForInitialConversion() async -> AttributionSnapshot {
         guard !didReceiveConversion else { return snapshot }
 
         return await withCheckedContinuation { continuation in
@@ -108,7 +108,7 @@ final class AppsFlyerService: NSObject, AppsFlyerLibDelegate {
         let parameters = parts.enumerated().map { index, part in
             URLQueryItem(name: "sub\(index + 1)", value: String(part))
         }
-        defaults.set(AttributionData.encode(parameters), forKey: "subParams")
+        defaults.set(AttributionSnapshot.encode(parameters), forKey: "subParams")
     }
 
     private func finishConversionWait() {
