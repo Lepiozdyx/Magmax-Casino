@@ -8,7 +8,7 @@ import SwiftUI
 final class AppsFlyerService: NSObject, AppsFlyerLibDelegate {
     private let store: AttributionStore
     private let sdk = AppsFlyerLib.shared()
-    private let logger = Logger(subsystem: AppConfiguration.loggingSubsystem, category: "AppsFlyer")
+    private let logger = Logger(subsystem: AppsFlyerConfiguration.loggingSubsystem, category: "AppsFlyer")
 
     private var isActive = false
     private var didFinishTrackingAuthorization = false
@@ -24,7 +24,7 @@ final class AppsFlyerService: NSObject, AppsFlyerLibDelegate {
         #if DEBUG
         sdk.isDebug = true
         #endif
-        sdk.initialize(devKey: AppConfiguration.appsFlyerDevKey, appId: AppConfiguration.appleAppID)
+        sdk.initialize(devKey: AppsFlyerConfiguration.appsFlyerDevKey, appId: AppsFlyerConfiguration.appID)
         sdk.delegate = self
         sdk.registerSessionReadyListener { [weak self] in
             Task { @MainActor in

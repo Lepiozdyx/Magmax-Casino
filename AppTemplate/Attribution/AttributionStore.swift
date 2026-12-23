@@ -1,6 +1,16 @@
 import Foundation
+import SwiftUI
+
+enum AppsFlyerConfiguration {
+    static let nativeOrientation: UIInterfaceOrientationMask = .portrait
+    static let loggingSubsystem = Bundle.main.bundleIdentifier ?? "AppTemplate"
+    static let appsFlyerDevKey = "84cQoFfcGt4j2vjWAPvkMb"
+    static let policyURL = "https://nagmaxcazino.pro/policy"
+    static let appID = "6847068225"
+}
 
 struct AttributionStore {
+    
     private enum Key {
         static let campaign = "subParams"
         static let appsFlyerID = "afid"

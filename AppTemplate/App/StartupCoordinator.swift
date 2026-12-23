@@ -10,7 +10,7 @@ enum LaunchDestination {
     var supportedOrientations: UIInterfaceOrientationMask {
         switch self {
         case .loading, .webUnavailable, .invalidConfiguration: .portrait
-        case .native: AppConfiguration.nativeOrientation
+        case .native: AppsFlyerConfiguration.nativeOrientation
         case .web: .all
         }
     }
@@ -36,12 +36,11 @@ final class StartupCoordinator {
             return
         }
         guard phase == .active, case .loading = route else { return }
-        guard let endpoint = PolicyEndpoint(AppConfiguration.initialURL) else {
+        guard let endpoint = PolicyEndpoint(AppsFlyerConfiguration.policyURL) else {
             route = .invalidConfiguration
             return
         }
 
-        // Retain the service across foreground changes until the policy is accepted.
         let service = AppsFlyerService(defaults: defaults)
         attribution = service
         service.scenePhaseDidChange(phase)

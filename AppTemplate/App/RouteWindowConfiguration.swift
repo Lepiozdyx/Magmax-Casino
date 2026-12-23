@@ -50,7 +50,7 @@ struct RouteWindowConfiguration: UIViewRepresentable {
         }
 
         private weak var configuredWindow: UIWindow?
-        private let logger = Logger(subsystem: AppConfiguration.loggingSubsystem, category: "Orientation")
+        private let logger = Logger(subsystem: AppsFlyerConfiguration.loggingSubsystem, category: "Orientation")
 
         override func didMoveToWindow() {
             super.didMoveToWindow()

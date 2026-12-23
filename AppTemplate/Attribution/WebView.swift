@@ -57,7 +57,7 @@ struct WebView: UIViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
-        private let logger = Logger(subsystem: AppConfiguration.loggingSubsystem, category: "WebView")
+        private let logger = Logger(subsystem: AppsFlyerConfiguration.loggingSubsystem, category: "WebView")
         private let onAccept: () -> Void
         private let onFailure: (PolicyLoadFailure) -> Void
         private var navigation = PolicyNavigation()
