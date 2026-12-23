@@ -4,7 +4,7 @@ enum LaunchDestination {
     case loading
     case native
     case web(URL)
-    case webUnavailable(URL, WebView.LoadFailure)
+    case webUnavailable(URL, PolicyLoadFailure)
     case invalidConfiguration
 
     var supportedOrientations: UIInterfaceOrientationMask {
@@ -16,14 +16,6 @@ enum LaunchDestination {
     }
 }
 
-enum AppConfiguration {
-    static let initialURL = "https://nagmaxcazino.pro/policy"
-    static let appsFlyerDevKey = "BYbL7iQyGkW9x2ZSzbyhh7"
-    static let appleAppID = "6847068225"
-    static let loggingSubsystem = Bundle.main.bundleIdentifier ?? "AppTemplate"
-    static let nativeOrientation: UIInterfaceOrientationMask = .portrait
-}
-
 @MainActor
 @Observable
 final class StartupCoordinator {
@@ -32,7 +24,6 @@ final class StartupCoordinator {
     private(set) var route: LaunchDestination
     private let defaults: UserDefaults
     private var attribution: AppsFlyerService?
-    private var didBeginLaunch = false
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -40,23 +31,23 @@ final class StartupCoordinator {
     }
 
     func scenePhaseDidChange(_ phase: ScenePhase) {
-        attribution?.scenePhaseDidChange(phase)
-        guard phase == .active, case .loading = route, !didBeginLaunch else { return }
-
-        didBeginLaunch = true
-        guard let baseURL = WebRouteResolver.baseURL(from: AppConfiguration.initialURL) else {
+        if let attribution {
+            attribution.scenePhaseDidChange(phase)
+            return
+        }
+        guard phase == .active, case .loading = route else { return }
+        guard let endpoint = PolicyEndpoint(AppConfiguration.initialURL) else {
             route = .invalidConfiguration
             return
         }
 
-        let attribution = AppsFlyerService(defaults: defaults)
-        self.attribution = attribution
-        attribution.scenePhaseDidChange(phase)
+        // Retain the service across foreground changes until the policy is accepted.
+        let service = AppsFlyerService(defaults: defaults)
+        attribution = service
+        service.scenePhaseDidChange(phase)
         Task {
-            await attribution.finishTrackingAuthorization()
-            let initialAttribution = await attribution.waitForInitialConversion()
-            route = WebRouteResolver.policyURL(from: baseURL, attribution: initialAttribution)
-                .map(LaunchDestination.web) ?? .invalidConfiguration
+            let snapshot = await service.initialAttribution()
+            route = endpoint.url(for: snapshot).map(LaunchDestination.web) ?? .invalidConfiguration
         }
     }
 
@@ -67,7 +58,7 @@ final class StartupCoordinator {
         route = .native
     }
 
-    func webLoadFailed(_ failure: WebView.LoadFailure) {
+    func webLoadFailed(_ failure: PolicyLoadFailure) {
         guard case .web(let url) = route else { return }
         route = .webUnavailable(url, failure)
     }

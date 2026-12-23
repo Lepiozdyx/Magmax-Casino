@@ -6,7 +6,7 @@ import SwiftUI
 
 @MainActor
 final class AppsFlyerService: NSObject, AppsFlyerLibDelegate {
-    private let defaults: UserDefaults
+    private let store: AttributionStore
     private let sdk = AppsFlyerLib.shared()
     private let logger = Logger(subsystem: AppConfiguration.loggingSubsystem, category: "AppsFlyer")
 
@@ -18,7 +18,7 @@ final class AppsFlyerService: NSObject, AppsFlyerLibDelegate {
     private var conversionTimeout: Task<Void, Never>?
 
     init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
+        store = AttributionStore(defaults: defaults)
         super.init()
 
         #if DEBUG
@@ -33,21 +33,6 @@ final class AppsFlyerService: NSObject, AppsFlyerLibDelegate {
         }
     }
 
-    private var snapshot: AttributionSnapshot {
-        let storedParameters = defaults.string(forKey: "subParams") ?? ""
-        let parameters = storedParameters.split(separator: "&").compactMap { parameter -> URLQueryItem? in
-            let pair = parameter.split(separator: "=", maxSplits: 1, omittingEmptySubsequences: false)
-            guard pair.count == 2 else { return nil }
-
-            let value = String(pair[1])
-            return URLQueryItem(name: String(pair[0]), value: value.removingPercentEncoding ?? value)
-        }
-        return AttributionSnapshot(
-            campaignParameters: parameters,
-            appsFlyerID: defaults.string(forKey: "afid") ?? ""
-        )
-    }
-
     func scenePhaseDidChange(_ phase: ScenePhase) {
         isActive = phase == .active
         if phase == .background {
@@ -56,16 +41,14 @@ final class AppsFlyerService: NSObject, AppsFlyerLibDelegate {
         startSessionIfReady()
     }
 
-    func finishTrackingAuthorization() async {
+    func initialAttribution() async -> AttributionSnapshot {
         if isActive, ATTrackingManager.trackingAuthorizationStatus == .notDetermined {
             _ = await ATTrackingManager.requestTrackingAuthorization()
         }
         didFinishTrackingAuthorization = true
         startSessionIfReady()
-    }
 
-    func waitForInitialConversion() async -> AttributionSnapshot {
-        guard !didReceiveConversion else { return snapshot }
+        guard !didReceiveConversion else { return store.snapshot }
 
         return await withCheckedContinuation { continuation in
             conversionWaiter = continuation
@@ -83,7 +66,7 @@ final class AppsFlyerService: NSObject, AppsFlyerLibDelegate {
     nonisolated func onConversionDataSuccess(_ conversionInfo: [AnyHashable: Any]) {
         let campaign = conversionInfo["campaign"] as? String
         Task { @MainActor in
-            self.saveCampaign(campaign)
+            self.store.saveCampaign(campaign)
             self.didReceiveConversion = true
             self.finishConversionWait()
         }
@@ -99,16 +82,7 @@ final class AppsFlyerService: NSObject, AppsFlyerLibDelegate {
 
         didStartForegroundSession = true
         sdk.start()
-        defaults.set(sdk.getAppsFlyerUID(), forKey: "afid")
-    }
-
-    private func saveCampaign(_ campaign: String?) {
-        guard let parts = campaign?.split(separator: "_"), parts.count > 1 else { return }
-
-        let parameters = parts.enumerated().map { index, part in
-            URLQueryItem(name: "sub\(index + 1)", value: String(part))
-        }
-        defaults.set(AttributionSnapshot.encode(parameters), forKey: "subParams")
+        store.saveAppsFlyerID(sdk.getAppsFlyerUID())
     }
 
     private func finishConversionWait() {
@@ -116,6 +90,6 @@ final class AppsFlyerService: NSObject, AppsFlyerLibDelegate {
         conversionTimeout = nil
         let waiter = conversionWaiter
         conversionWaiter = nil
-        waiter?.resume(returning: snapshot)
+        waiter?.resume(returning: store.snapshot)
     }
 }

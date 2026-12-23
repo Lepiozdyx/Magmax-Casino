@@ -3,14 +3,9 @@ import SwiftUI
 import WebKit
 
 struct WebView: UIViewRepresentable {
-    enum LoadFailure {
-        case offline
-        case unavailable
-    }
-
     let url: URL
     let onAccept: () -> Void
-    let onFailure: (LoadFailure) -> Void
+    let onFailure: (PolicyLoadFailure) -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(onAccept: onAccept, onFailure: onFailure)
@@ -62,13 +57,12 @@ struct WebView: UIViewRepresentable {
 
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
-        private static let inAppSchemes: Set<String> = ["http", "https", "about", "data", "file"]
         private let logger = Logger(subsystem: AppConfiguration.loggingSubsystem, category: "WebView")
         private let onAccept: () -> Void
-        private let onFailure: (LoadFailure) -> Void
-        private var policyDocumentURL: URL?
+        private let onFailure: (PolicyLoadFailure) -> Void
+        private var navigation = PolicyNavigation()
 
-        init(onAccept: @escaping () -> Void, onFailure: @escaping (LoadFailure) -> Void) {
+        init(onAccept: @escaping () -> Void, onFailure: @escaping (PolicyLoadFailure) -> Void) {
             self.onAccept = onAccept
             self.onFailure = onFailure
         }
@@ -78,14 +72,9 @@ struct WebView: UIViewRepresentable {
             guard message.name == "policy",
                   message.frameInfo.isMainFrame,
                   message.body as? String == "accept",
-                  let policyURL = policyDocumentURL,
-                  let scheme = policyURL.scheme?.lowercased(),
-                  origin.`protocol`.lowercased() == scheme,
-                  origin.host.lowercased() == policyURL.host?.lowercased() else { return }
-
-            let defaultPort = scheme == "https" ? 443 : 80
-            let originPort = origin.port == 0 ? defaultPort : origin.port
-            guard originPort == (policyURL.port ?? defaultPort) else { return }
+                  navigation.matchesDocumentOrigin(
+                      scheme: origin.`protocol`, host: origin.host, port: origin.port
+                  ) else { return }
 
             onAccept()
         }
@@ -95,8 +84,7 @@ struct WebView: UIViewRepresentable {
             decidePolicyFor navigationAction: WKNavigationAction
         ) async -> WKNavigationActionPolicy {
             guard let url = navigationAction.request.url,
-                  let scheme = url.scheme?.lowercased(),
-                  !Self.inAppSchemes.contains(scheme) else { return .allow }
+                  PolicyNavigation.opensExternally(url) else { return .allow }
 
             UIApplication.shared.open(url, options: [:], completionHandler: nil)
             return .cancel
@@ -108,15 +96,9 @@ struct WebView: UIViewRepresentable {
         ) async -> WKNavigationResponsePolicy {
             guard navigationResponse.isForMainFrame,
                   let response = navigationResponse.response as? HTTPURLResponse else { return .allow }
-            guard (200...299).contains(response.statusCode),
-                  response.statusCode != 204, response.statusCode != 205,
-                  navigationResponse.canShowMIMEType else {
+            guard navigation.allowMainDocument(response, canDisplay: navigationResponse.canShowMIMEType) else {
                 onFailure(.unavailable)
                 return .cancel
-            }
-            if policyDocumentURL == nil {
-                // The initial request may redirect to the host that serves the policy.
-                policyDocumentURL = response.url
             }
             return .allow
         }
@@ -144,11 +126,10 @@ struct WebView: UIViewRepresentable {
         }
 
         private func handleNavigationFailure(_ error: any Error) {
-            let urlError = error as? URLError
-            guard urlError?.code != .cancelled else { return }
+            guard let failure = PolicyLoadFailure(navigationError: error) else { return }
 
             logger.debug("Navigation failed: \(error.localizedDescription, privacy: .private)")
-            onFailure(urlError?.code == .notConnectedToInternet ? .offline : .unavailable)
+            onFailure(failure)
         }
 
         func webView(
