@@ -4,11 +4,12 @@ import WebKit
 
 struct WebView: UIViewRepresentable {
     let url: URL
+    let onReady: () -> Void
     let onAccept: () -> Void
     let onFailure: (PolicyLoadFailure) -> Void
 
     func makeCoordinator() -> Coordinator {
-        Coordinator(onAccept: onAccept, onFailure: onFailure)
+        Coordinator(onReady: onReady, onAccept: onAccept, onFailure: onFailure)
     }
 
     private static let policyScript = """
@@ -58,13 +59,23 @@ struct WebView: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler {
         private let logger = Logger(subsystem: AppsFlyerConfiguration.loggingSubsystem, category: "WebView")
+        private let onReady: () -> Void
         private let onAccept: () -> Void
         private let onFailure: (PolicyLoadFailure) -> Void
         private var navigation = PolicyNavigation()
 
-        init(onAccept: @escaping () -> Void, onFailure: @escaping (PolicyLoadFailure) -> Void) {
+        init(
+            onReady: @escaping () -> Void,
+            onAccept: @escaping () -> Void,
+            onFailure: @escaping (PolicyLoadFailure) -> Void
+        ) {
+            self.onReady = onReady
             self.onAccept = onAccept
             self.onFailure = onFailure
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            onReady()
         }
 
         func userContentController(_ userContentController: WKUserContentController, didReceive message: WKScriptMessage) {

@@ -3,15 +3,22 @@ import SwiftUI
 enum LaunchDestination {
     case loading
     case native
-    case web(URL)
+    case web(URL, isReady: Bool = false)
     case webUnavailable(URL, PolicyLoadFailure)
     case invalidConfiguration
 
+    var showsLoading: Bool {
+        switch self {
+        case .loading, .web(_, isReady: false): true
+        default: false
+        }
+    }
+
     var supportedOrientations: UIInterfaceOrientationMask {
         switch self {
-        case .loading, .webUnavailable, .invalidConfiguration: .portrait
         case .native: AppsFlyerConfiguration.nativeOrientation
-        case .web: .all
+        case .web(_, isReady: true): .all
+        default: .portrait
         }
     }
 }
@@ -46,19 +53,24 @@ final class StartupCoordinator {
         service.scenePhaseDidChange(phase)
         Task {
             let snapshot = await service.initialAttribution()
-            route = endpoint.url(for: snapshot).map(LaunchDestination.web) ?? .invalidConfiguration
+            route = endpoint.url(for: snapshot).map { .web($0) } ?? .invalidConfiguration
         }
     }
 
+    func webReady() {
+        guard case .web(let url, isReady: false) = route else { return }
+        route = .web(url, isReady: true)
+    }
+
     func acceptPolicy() {
-        guard case .web = route else { return }
+        guard case .web(_, isReady: true) = route else { return }
         defaults.set(true, forKey: Self.policyAcceptedKey)
         attribution = nil
         route = .native
     }
 
     func webLoadFailed(_ failure: PolicyLoadFailure) {
-        guard case .web(let url) = route else { return }
+        guard case .web(let url, _) = route else { return }
         route = .webUnavailable(url, failure)
     }
 

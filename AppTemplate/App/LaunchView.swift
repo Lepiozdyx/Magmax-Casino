@@ -5,16 +5,29 @@ struct LaunchView: View {
 
     var body: some View {
         let route = launch.route
-        Group {
+        ZStack {
             switch route {
             case .loading:
-                LoadingView()
+                Color.black.ignoresSafeArea()
             case .native:
                 MagmaxApp()
-            case .web(let url):
-                ZStack {
-                    Color.black.ignoresSafeArea()
-                    WebView(url: url, onAccept: launch.acceptPolicy, onFailure: launch.webLoadFailed)
+            case .web(let url, let isReady):
+                WebView(
+                    url: url,
+                    onReady: {
+                        withAnimation(.easeOut(duration: 0.25)) { launch.webReady() }
+                    },
+                    onAccept: launch.acceptPolicy,
+                    onFailure: launch.webLoadFailed
+                )
+                .background(Color.black.ignoresSafeArea())
+                .allowsHitTesting(isReady)
+                .task(id: isReady) {
+                    guard !isReady else { return }
+                    // Limit the initial navigation, including redirects.
+                    try? await Task.sleep(for: .seconds(30))
+                    guard !Task.isCancelled, launch.route.showsLoading else { return }
+                    launch.webLoadFailed(.unavailable)
                 }
             case .webUnavailable(_, let failure):
                 ContentUnavailableView {
@@ -34,6 +47,12 @@ struct LaunchView: View {
                     systemImage: "doc.text",
                     description: Text("The Privacy Policy link is invalid.")
                 )
+            }
+        }
+        .overlay {
+            if route.showsLoading {
+                LoadingView()
+                    .transition(.opacity)
             }
         }
         .background {
